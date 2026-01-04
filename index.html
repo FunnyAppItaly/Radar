@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pagliacciometro</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+        }
+        .title {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        .gauge-container {
+            position: relative;
+            width: 300px;
+            height: 150px;
+        }
+        .gauge {
+            width: 300px;
+            height: 150px;
+            background: linear-gradient(to right, green, yellow, red);
+            border-radius: 300px 300px 0 0;
+            position: absolute;
+            top: 0;
+            left: 0;
+            overflow: hidden;
+        }
+        .needle {
+            width: 4px;
+            height: 150px;
+            background: red;
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform-origin: bottom center;
+            transform: translateX(-50%) rotate(-90deg);
+            transition: transform 0.5s ease-in-out;
+        }
+        .clown-face {
+            position: absolute;
+            bottom: -60px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 80px;
+        }
+        #message {
+            margin-top: 20px;
+            font-size: 1.5em;
+            color: red;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="title">PAGLIACCIOMETRO</h1>
+    <div class="gauge-container">
+        <div class="gauge"></div>
+        <div class="needle" id="needle"></div>
+        <div class="clown-face">🤡</div>
+    </div>
+    <div id="message"></div>
+
+    <script>
+        const needle = document.getElementById('needle');
+        const message = document.getElementById('message');
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        const phrases = [
+            "Attenzione pagliaccio esperto!",
+            "Livello pagliacceria critico!",
+            "Pagliaccio all'erta!",
+            "Modalità clown attivata!",
+            "Pericolo: pagliaccio professionista!",
+            "Allarme rosso clown!",
+            "Pagliacceria oltre i limiti!"
+        ];
+
+        function playDangerSound() {
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.type = 'square';
+            oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+            oscillator.frequency.linearRampToValueAtTime(400, audioCtx.currentTime + 0.3);
+
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+
+            oscillator.start();
+            setTimeout(() => {
+                oscillator.stop();
+            }, 300);
+        }
+
+        let lastShakeTime = 0;
+        const shakeThreshold = 5; // Sensibilità allo spostamento
+        const debounceTime = 1000; // Tempo minimo tra uno shake e l'altro (ms)
+
+        function handleDeviceMotion(event) {
+            const acc = event.accelerationIncludingGravity;
+            if (!acc) return;
+
+            const x = acc.x || 0;
+            const y = acc.y || 0;
+            const z = acc.z || 0;
+
+            const magnitude = Math.sqrt(x * x + y * y + z * z);
+            const gravity = 9.81;
+            const diff = Math.abs(magnitude - gravity);
+
+            const currentTime = Date.now();
+
+            if (diff > shakeThreshold && currentTime - lastShakeTime > debounceTime) {
+                lastShakeTime = currentTime;
+
+                // Posizione casuale dell'asta: da -90° (verde) a 90° (rosso)
+                const randomAngle = Math.random() * 180 - 90;
+                needle.style.transform = `translateX(-50%) rotate(${randomAngle}deg)`;
+
+                // Calcola il livello di pagliacceria (0 basso, 1 alto)
+                const clownLevel = (randomAngle + 90) / 180;
+
+                if (clownLevel > 0.6 && Math.random() > 0.5) { // Occasionalmente se alto
+                    playDangerSound();
+                    const randomPhrase = phrases[Math.floor(Math.random() * phrases.length)];
+                    message.textContent = randomPhrase;
+                    setTimeout(() => {
+                        message.textContent = '';
+                    }, 5000);
+                } else {
+                    message.textContent = '';
+                }
+            }
+        }
+
+        // Gestione permessi per iOS e avvio listener
+        if (typeof DeviceMotionEvent.requestPermission === 'function') {
+            // Per iOS 13+
+            DeviceMotionEvent.requestPermission()
+                .then(permissionState => {
+                    if (permissionState === 'granted') {
+                        window.addEventListener('devicemotion', handleDeviceMotion);
+                    } else {
+                        alert('Permesso negato per accedere ai sensori di movimento.');
+                    }
+                })
+                .catch(console.error);
+        } else {
+            // Per altri dispositivi
+            window.addEventListener('devicemotion', handleDeviceMotion);
+        }
+    </script>
+</body>
+</html>
